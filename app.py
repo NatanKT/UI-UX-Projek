@@ -117,6 +117,14 @@ def angka(nilai):
         return 0
 
 
+# angka desimal dari form (0.25); kosong/ngawur dianggap 0
+def desimal(nilai):
+    try:
+        return max(float(nilai or 0), 0)
+    except ValueError:
+        return 0
+
+
 # persen di form (5) -> pecahan (0.05)
 def persen(nilai):
     try:
@@ -252,9 +260,9 @@ def _quotation_values(quotation):
 
 
 # pasangkan dua list input (nama + nilai) jadi list dict
-def _json_rows(names, values, value_key):
+def _json_rows(names, values, value_key, konversi=angka):
     return [
-        {"nama": (nama or "").strip(), value_key: angka(value)}
+        {"nama": (nama or "").strip(), value_key: konversi(value)}
         for nama, value in zip(names, values)
     ]
 
@@ -284,7 +292,7 @@ def _quotation_form(form):
             form.getlist("proses_nama"), form.getlist("proses_menit"), "menit"
         ),
         "consumables": _json_rows(
-            form.getlist("consumable_nama"), form.getlist("consumable_qty"), "qty"
+            form.getlist("consumable_nama"), form.getlist("consumable_qty"), "qty", desimal
         ),
     }
 

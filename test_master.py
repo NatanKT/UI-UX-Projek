@@ -386,6 +386,15 @@ class QuotationDraftTest(MasterTest):
         self.assertIn(b"Harga jual", response.data)
         self.assertEqual(len(M().get_quotations()), 0)
 
+    def test_consumable_qty_desimal(self):
+        self.client.post(
+            "/formpenawaran",
+            data=self.draft_data(consumable_qty=["0.25"]),
+            follow_redirects=True,
+        )
+        quotation = M().get_quotations("draft")[0]
+        self.assertEqual(json.loads(quotation.consumables), [{"nama": "Wire D 0.25", "qty": 0.25}])
+
     def test_draft_boleh_kosong(self):
         response = self.client.post("/formpenawaran", data={}, follow_redirects=True)
         self.assertEqual(response.status_code, 200)
