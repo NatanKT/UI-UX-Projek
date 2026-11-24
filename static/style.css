@@ -281,6 +281,13 @@ textarea { resize: vertical; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .span-2 { grid-column: span 2; }
 .hint { margin: 0; font-size: 12px; color: var(--muted); }
+
+/* catatan rumus di panel estimasi form penawaran */
+.note { margin-top: 14px; font-size: 12px; color: var(--muted); }
+.note summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.note ul { margin: 8px 0 0; padding-left: 16px; }
+.note li { margin-bottom: 4px; }
+
 .check { display: flex; align-items: flex-start; gap: 9px; font-weight: 500; }
 .check input { width: 17px; height: 17px; margin-top: 2px; accent-color: var(--accent); }
 .form-actions { display: flex; gap: 10px; margin-top: 20px; align-items: center; }

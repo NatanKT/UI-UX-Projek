@@ -3,6 +3,7 @@ import os
 import sys
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+from types import SimpleNamespace
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -322,8 +323,13 @@ def _form_items():
     return M_Workshop().get_item_unik()
 
 
+# angka estimasi dari isian form, tanpa menyimpan
+def _preview(values):
+    return hitung(SimpleNamespace(**_quotation_db(values)))
+
+
 # isi ulang form + pesan error
-def _render_quotation_form(values, quotation=None, errors=()):
+def _render_quotation_form(values, quotation=None, errors=(), preview=None):
     for error in errors:
         flash(error, "error")
     return render_template(
@@ -331,6 +337,7 @@ def _render_quotation_form(values, quotation=None, errors=()):
         customers=_form_customers(),
         values=values,
         quotation=quotation,
+        preview=preview,
         jenis=JENIS,
         bentuk=BENTUK,
         proses_options=tuple(PROSES),
@@ -360,6 +367,8 @@ def form():
     errors = _quotation_errors(values)
     if errors:
         return _render_quotation_form(values, errors=errors)
+    if request.form.get("aksi") == "hitung":
+        return _render_quotation_form(values, preview=_preview(values))
 
     m = M_Workshop()
     id, nomor = m.get_nomor_baru()
@@ -399,6 +408,8 @@ def form_edit(quotation_id):
         errors = _quotation_errors(values)
         if errors:
             return _render_quotation_form(values, quotation, errors)
+        if request.form.get("aksi") == "hitung":
+            return _render_quotation_form(values, quotation, preview=_preview(values))
         data = _quotation_db(values)
         data["updated_by"] = g.user.username
         data["updated_at"] = tglwaktu()

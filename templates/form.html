@@ -190,10 +190,10 @@
         <section class="card summary">
           <div class="card-head">
             <h2>Estimasi</h2>
-            <span class="badge draft">Draft</span>
+            <span class="badge draft">{{ 'Pratinjau' if preview else 'Draft' }}</span>
           </div>
-          {% if quotation %}
-            {% set h = hitung(quotation) %}
+          {% set h = preview if preview else (hitung(quotation) if quotation else none) %}
+          {% if h %}
             <dl class="summary-list">
               <div><dt>Total waktu</dt><dd>{{ '%g'|format(h.menit) }} menit</dd></div>
               <div><dt>Tenaga kerja</dt><dd>{{ h.tk|rupiah }}</dd></div>
@@ -206,18 +206,36 @@
               <div><dt>Biaya satuan</dt><dd>{{ h.satuan|rupiah }}</dd></div>
             </dl>
             <div class="price-box">
-              {% if quotation.design_baru %}
+              {% if values.design_baru %}
                 <div><span>Design baru (info)</span><strong>{{ h.design|rupiah }}</strong></div>
               {% endif %}
               <div><span>Depresiasi bangunan (info)</span><strong>{{ h.bangunan|rupiah }}</strong></div>
               <div class="big"><span>Harga jual</span><strong>{{ h.harga|rupiah }}</strong></div>
             </div>
-            <p class="hint" style="margin-top:10px">Angka dari data tersimpan. Simpan draft untuk menghitung ulang.</p>
+            <p class="hint" style="margin-top:10px">{{ 'Angka dari isian form, belum disimpan.' if preview else 'Angka dari data tersimpan. Simpan draft untuk menghitung ulang.' }}</p>
           {% else %}
-            <p class="hint">Estimasi muncul setelah draft disimpan.</p>
+            <p class="hint">Isi form lalu klik "Hitung dulu" untuk melihat estimasi tanpa menyimpan.</p>
           {% endif %}
 
+          <details class="note">
+            <summary>Cara hitung</summary>
+            <ul>
+              <li>Volume — Rod: π × (D/2)² × panjang × qty. Block/Plate: panjang × lebar × tebal × qty (mm³ → m³).</li>
+              <li>Toleransi material — Rod: D &lt; 10 mm 40%, D ≤ 20 mm 25%, lainnya 15%. Block/Plate: 15% kalau p × l × t &gt; 100.000 mm³, selain itu 25%.</li>
+              <li>Material = volume × (1 + toleransi) × density × harga/kg.</li>
+              <li>Tenaga kerja = total menit / 60 × tarif operator/jam × jumlah operator.</li>
+              <li>Listrik = Σ (menit proses / 60 × kWh mesin) × tarif listrik/kWh.</li>
+              <li>Depresiasi mesin = Σ (menit proses / 60 × depresiasi mesin/jam).</li>
+              <li>Consumables = Σ (jumlah × harga satuan).</li>
+              <li>Biaya bersih = material + tenaga kerja + listrik + depresiasi mesin + consumables.</li>
+              <li>Biaya satuan = biaya bersih / qty.</li>
+              <li>Harga jual = biaya bersih × (1 + LL1 + LL2) / (1 − RM).</li>
+              <li>Di luar total — design baru = 5% × biaya bersih; depresiasi bangunan = total menit / 60 × 0,15 × depresiasi bangunan/jam.</li>
+            </ul>
+          </details>
+
           <div class="form-actions">
+            <button class="btn btn-ghost btn-block" type="submit" name="aksi" value="hitung">Hitung dulu</button>
             <button class="btn btn-block" type="submit">Simpan draft</button>
           </div>
           <p class="hint" style="margin-top:10px">Harga hanya bisa keluar setelah disetujui MD.</p>

@@ -376,6 +376,16 @@ class QuotationDraftTest(MasterTest):
         self.assertEqual(len(M().get_quotations()), 0)
         self.assertNotIn(b"DRF-0001", self.client.get("/").data)
 
+    def test_hitung_dulu_tanpa_simpan(self):
+        response = self.client.post(
+            "/formpenawaran",
+            data=self.draft_data(aksi="hitung"),
+            follow_redirects=True,
+        )
+        self.assertIn(b"Pratinjau", response.data)
+        self.assertIn(b"Harga jual", response.data)
+        self.assertEqual(len(M().get_quotations()), 0)
+
     def test_draft_boleh_kosong(self):
         response = self.client.post("/formpenawaran", data={}, follow_redirects=True)
         self.assertEqual(response.status_code, 200)
