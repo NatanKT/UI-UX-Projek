@@ -9,7 +9,10 @@
       <p class="muted">Ringkasan penawaran dan costing pekerjaan workshop.</p>
     </div>
     {# tombol ini ngarah ke route 'form' (halaman buat penawaran baru) #}
-    <a class="btn btn-accent" href="{{ url_for('form') }}">+ Penawaran Baru</a>
+    <div class="actions">
+      <a class="btn btn-ghost" href="{{ url_for('penawaran_csv') }}">Export CSV</a>
+      <a class="btn btn-accent" href="{{ url_for('form') }}">+ Penawaran Baru</a>
+    </div>
   </div>
 
   <section class="stats">

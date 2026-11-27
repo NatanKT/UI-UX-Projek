@@ -1,11 +1,23 @@
+import csv
 import json
 import os
 import sys
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+from io import StringIO
 from types import SimpleNamespace
 
-from flask import Flask, abort, flash, g, redirect, render_template, request, session
+from flask import (
+    Flask,
+    Response,
+    abort,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+)
 from werkzeug.security import check_password_hash, generate_password_hash
 
 sys.path.append("./Model")
@@ -51,6 +63,17 @@ def rupiah(value):
 
 application.jinja_env.globals["hitung"] = hitung
 application.jinja_env.globals["LABEL_STATUS"] = LABEL_STATUS
+
+
+# balasan unduhan .csv dari list baris
+def _csv(nama, baris):
+    isi = StringIO()
+    csv.writer(isi).writerows(baris)
+    return Response(
+        isi.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="%s"' % nama},
+    )
 
 
 # isi user awal kalau tabel users masih kosong
@@ -193,6 +216,53 @@ def index():
     )
 
 
+@application.route("/penawaran.csv")
+@wajib_login
+def penawaran_csv():
+    baris = [
+        [
+            "Nomor",
+            "Tanggal",
+            "Terakhir diubah",
+            "Customer",
+            "Item",
+            "Qty",
+            "Status",
+            "Tenaga kerja",
+            "Listrik",
+            "Material",
+            "Consumables",
+            "Depresiasi mesin",
+            "Depresiasi bangunan",
+            "Biaya bersih",
+            "Harga Jual",
+        ]
+    ]
+    for q in M_Workshop().get_quotations():
+        h = hitung(q)
+        baris.append(
+            [
+                q.nomor,
+                q.created_at.strftime("%Y-%m-%d %H:%M"),
+                q.updated_at.strftime("%Y-%m-%d %H:%M"),
+                q.customer.nama if q.customer else "",
+                q.item or "",
+                q.qty,
+                LABEL_STATUS.get(q.status, q.status),
+                round(h["tk"], 2),
+                round(h["listrik"], 2),
+                round(h["material"], 2),
+                round(h["consumables"], 2),
+                round(h["depresiasi"], 2),
+                round(h["bangunan"], 2),
+                round(h["bersih"], 2),
+                # dashboard juga cuma menampilkan harga untuk yang disetujui
+                round(h["harga"], 2) if q.status == "approved" else "",
+            ]
+        )
+    return _csv("penawaran.csv", baris)
+
+
 @application.route("/detailpenawaran/<int:quotation_id>")
 @wajib_login
 def detail(quotation_id):
@@ -204,6 +274,78 @@ def detail(quotation_id):
         quotation=quotation,
         boleh_putus=g.user.role in ("admin", "approver"),
     )
+
+
+@application.route("/detailpenawaran/<int:quotation_id>.csv")
+@wajib_login
+def detail_csv(quotation_id):
+    quotation = M_Workshop().get_quotation(quotation_id)
+    if quotation is None:
+        abort(404)
+    h = hitung(quotation)
+    baris = [
+        ["Penawaran", quotation.nomor],
+        ["Customer", quotation.customer.nama if quotation.customer else ""],
+        ["Sales", quotation.sales or ""],
+        ["Item", quotation.item or ""],
+        ["Qty", quotation.qty],
+        ["Status", LABEL_STATUS.get(quotation.status, quotation.status)],
+        ["Jenis pekerjaan", quotation.work or ""],
+        ["Bentuk", quotation.shape or ""],
+        ["Material", quotation.material or ""],
+        ["Diameter (mm)", quotation.diameter],
+        ["Panjang (mm)", quotation.length],
+        ["Tebal (mm)", quotation.tebal],
+        ["Lebar (mm)", quotation.lebar],
+        ["Operator", quotation.operators],
+        ["Design baru", "Ya" if quotation.design_baru else "Tidak"],
+        ["Catatan", quotation.notes or ""],
+        [],
+        ["Proses"],
+        ["#", "Nama", "Menit", "Listrik", "Depresiasi"],
+    ]
+    for nomor, row in enumerate(h["rincian"], 1):
+        baris.append(
+            [
+                nomor,
+                row["nama"],
+                row["menit"],
+                round(row["listrik"], 2),
+                round(row["depresiasi"], 2),
+            ]
+        )
+
+    baris += [
+        [],
+        ["Consumables"],
+        ["Nama", "Qty", "Harga", "Subtotal"],
+    ]
+    for row in h["rincian_consumables"]:
+        baris.append(
+            [row["nama"], row["qty"], round(row["harga"], 2), round(row["subtotal"], 2)]
+        )
+
+    biaya = [
+        ("Tenaga kerja", h["tk"]),
+        ("Listrik", h["listrik"]),
+        ("Material", h["material"]),
+        ("Consumables", h["consumables"]),
+        ("Depresiasi mesin", h["depresiasi"]),
+        ("Depresiasi bangunan", h["bangunan"]),
+    ]
+    if quotation.design_baru:
+        biaya.append(("Design", h["design"]))
+    biaya += [("Biaya bersih", h["bersih"]), ("Biaya satuan", h["satuan"])]
+
+    baris += [["Rincian biaya"], ["Komponen", "Nilai"]]
+    baris += [[label, round(nilai, 2)] for label, nilai in biaya]
+    # aturan harga jual sama dengan halaman detail
+    if quotation.status == "approved" or g.user.role in ("admin", "approver"):
+        baris += [
+            ["Harga jual", round(h["harga"], 2)],
+            ["Harga satuan", round(h["harga_satuan"], 2)],
+        ]
+    return _csv("penawaran-%s.csv" % quotation.nomor, baris)
 
 
 # ---------------------------- penawaran ----------------------------

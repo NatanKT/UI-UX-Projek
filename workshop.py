@@ -245,7 +245,7 @@ def hitung(q):
     density, harga_kg = harga_material(q.material)
     material = total_volume * density * harga_kg
 
-    tk = menit / 60 * BIAYA_OPERATOR_JAM * (q.operators or 0)
+    tk = menit / 60 / q.operators * BIAYA_OPERATOR_JAM if q.operators else 0
     bangunan = menit / 60 * 0.15 * DEPRESI_BANGUNAN_JAM
     bersih = consumables + material + tk + listrik + depresiasi
 

@@ -414,6 +414,36 @@ class QuotationDraftTest(MasterTest):
         self.assertEqual(M().get_quotation(quotation.id).status, "approved")
         self.assertIn(b"Harga jual", self.client.get("/detailpenawaran/%d" % quotation.id).data)
 
+    def test_export_csv_daftar_dan_detail(self):
+        self.add_customer("C-001", "PT Maju Jaya")
+        customer = M().get_customers()[0]
+        self.client.post("/formpenawaran", data=self.draft_data(customer=str(customer.id)))
+        quotation = M().get_quotations("draft")[0]
+
+        daftar = self.client.get("/penawaran.csv")
+        self.assertEqual(daftar.mimetype, "text/csv")
+        self.assertIn("attachment", daftar.headers["Content-Disposition"])
+        isi = daftar.get_data(as_text=True)
+        self.assertIn("Nomor,Tanggal", isi)
+        self.assertIn("Status,Tenaga kerja,Listrik,Material,Consumables", isi)
+        self.assertIn("13258.93", isi)  # tenaga kerja: 45 menit / 60 ÷ 2 orang × 35357.14/jam
+        self.assertIn("DRF-0001", isi)
+        self.assertIn("PT Maju Jaya", isi)
+
+        # admin: harga jual ikut di detail
+        isi = self.client.get("/detailpenawaran/%d.csv" % quotation.id).get_data(as_text=True)
+        self.assertIn("Rincian biaya", isi)
+        self.assertIn("Bubut", isi)
+        self.assertIn("Wire D 0.25", isi)
+        self.assertIn("Harga jual", isi)
+
+        # sales: harga jual disembunyikan, sama seperti halaman detail
+        M().add_user("Sales CSV", "salescsv", "sales", generate_password_hash("sales123"))
+        self.client.post("/logout")
+        self.client.post("/login", data={"username": "salescsv", "password": "sales123"})
+        isi = self.client.get("/detailpenawaran/%d.csv" % quotation.id).get_data(as_text=True)
+        self.assertNotIn("Harga jual", isi)
+
 
 class HitungTest(unittest.TestCase):
     def test_rumus_sesuai_excel(self):
@@ -448,13 +478,13 @@ class HitungTest(unittest.TestCase):
         self.assertAlmostEqual(h["menit"], 3255)
         self.assertAlmostEqual(h["volume"], 0.0011309733552923255, places=12)
         self.assertAlmostEqual(h["total_volume"], 0.0014137166941154068, places=12)
-        self.assertAlmostEqual(h["tk"], 3836250, places=2)
+        self.assertAlmostEqual(h["tk"], 959062.5, places=2)
         self.assertAlmostEqual(h["listrik"], 632316.33, delta=0.01)
         self.assertAlmostEqual(h["depresiasi"], 572270.26, delta=0.01)
         self.assertAlmostEqual(h["consumables"], 1549500, places=2)
         self.assertAlmostEqual(h["material"], 1741698.97, delta=0.01)
-        self.assertAlmostEqual(h["bersih"], 8332035.56, delta=1)
-        self.assertAlmostEqual(h["harga"], 9813286.33, delta=1)
+        self.assertAlmostEqual(h["bersih"], 5454848.06, delta=1)
+        self.assertAlmostEqual(h["harga"], 6424598.83, delta=1)
 
     def test_volume_block(self):
         q = SimpleNamespace(

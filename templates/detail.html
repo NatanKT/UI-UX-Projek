@@ -15,6 +15,7 @@
         <span class="badge {{ quotation.status }}">{{ LABEL_STATUS.get(quotation.status, quotation.status) }}</span></p>
     </div>
     <div class="actions">
+      <a class="btn btn-ghost" href="{{ url_for('detail_csv', quotation_id=quotation.id) }}">Unduh CSV</a>
       {% if quotation.status == 'approved' %}
         <button class="btn btn-ghost" type="button" onclick="window.print()">Cetak</button>
       {% endif %}
@@ -114,7 +115,7 @@
         </div>
         <table class="table">
           <tbody>
-            <tr><td>Tenaga kerja <small class="muted">{{ '%g'|format(h.menit) }} menit × {{ quotation.operators }} orang</small></td><td class="num">{{ h.tk|rupiah }}</td></tr>
+            <tr><td>Tenaga kerja <small class="muted">{{ '%g'|format(h.menit) }} menit ÷ {{ quotation.operators }} orang</small></td><td class="num">{{ h.tk|rupiah }}</td></tr>
             <tr><td>Listrik</td><td class="num">{{ h.listrik|rupiah }}</td></tr>
             <tr><td>Material <small class="muted">{{ '%.6f'|format(h.total_volume) }} m³</small></td><td class="num">{{ h.material|rupiah }}</td></tr>
             <tr><td>Consumables</td><td class="num">{{ h.consumables|rupiah }}</td></tr>
