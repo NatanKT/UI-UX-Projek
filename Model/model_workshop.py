@@ -289,6 +289,16 @@ class M_Workshop:
             return
         self.add_master("item", {"nama": nama})
 
+    # isi master_item dari semua item penawaran yang belum ada
+    def sinkron_master_item(self):
+        ada = {
+            baris["nama"].lower()
+            for baris in database().baca_mysqlERP("SELECT nama FROM master_item") or []
+        }
+        for nama in self.get_item_unik():
+            if nama.lower() not in ada:
+                self.add_master("item", {"nama": nama})
+
     # ---------------- master ----------------
 
     def get_master(self, kunci, aktif_saja=False):

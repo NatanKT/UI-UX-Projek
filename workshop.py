@@ -149,8 +149,7 @@ def seed_master():
         for nama in DEFAULT_BENTUK:
             m.add_master("bentuk", {"nama": nama})
     # item dari semua penawaran lama masuk master_item
-    for nama in m.get_item_unik():
-        m.simpan_master_item(nama)
+    m.sinkron_master_item()
 
 
 # baca tabel master -> variabel aktif dipakai form & hitung()
