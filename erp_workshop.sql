@@ -72,6 +72,14 @@ CREATE TABLE IF NOT EXISTS quotations (
   CONSTRAINT quotations_ibfk_1 FOREIGN KEY (customer_id) REFERENCES customers (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS master_item (
+  id int(11) NOT NULL AUTO_INCREMENT,
+  nama varchar(150) NOT NULL,
+  aktif tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (id),
+  UNIQUE KEY nama (nama)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS master_proses (
   id int(11) NOT NULL AUTO_INCREMENT,
   nama varchar(50) NOT NULL,

@@ -16,12 +16,12 @@ TABEL = {
     "consumable": "master_consumable",
     "jenis": "master_pilihan",
     "bentuk": "master_pilihan",
-    "item": "master_pilihan",
+    "item": "master_item",
     "biaya": "master_biaya",
 }
 
 # master yang disimpan sebagai kategori di master_pilihan
-PILIHAN = ("jenis", "bentuk", "item")
+PILIHAN = ("jenis", "bentuk")
 
 
 # ubah kolom tanggal jadi datetime (mysql ngasih datetime, sqlite ngasih teks)
@@ -248,11 +248,17 @@ class M_Workshop:
     def add_quotation(self, data):
         kolom, nilai = self.susun_insert(data)
         sql = "INSERT INTO quotations (%s) VALUES (%s)" % (kolom, nilai)
-        return database().tulis_mysqlERP(sql)
+        pesan = database().tulis_mysqlERP(sql)
+        if pesan == "":
+            self.simpan_master_item(data.get("item"))
+        return pesan
 
     def upd_quotation(self, id, data):
         sql = "UPDATE quotations SET %s WHERE id=%d" % (self.susun_set(data), int(id))
-        return database().tulis_mysqlERP(sql)
+        pesan = database().tulis_mysqlERP(sql)
+        if pesan == "" and "item" in data:
+            self.simpan_master_item(data.get("item"))
+        return pesan
 
     def del_quotation(self, id):
         sql = "DELETE FROM quotations WHERE id=%d" % int(id)
@@ -272,10 +278,16 @@ class M_Workshop:
 
     def item_master_aktif(self, nama):
         sql = (
-            "SELECT id FROM master_pilihan "
-            "WHERE kategori='item' AND aktif=1 AND nama='%s' LIMIT 1" % bersih(nama)
+            "SELECT id FROM master_item WHERE aktif=1 AND nama='%s' LIMIT 1" % bersih(nama)
         )
         return len(database().baca_mysqlERP(sql) or []) > 0
+
+    # item dari penawaran otomatis masuk master_item
+    def simpan_master_item(self, nama):
+        nama = (nama or "").strip()
+        if not nama or self.cek_nama_master("item", nama):
+            return
+        self.add_master("item", {"nama": nama})
 
     # ---------------- master ----------------
 

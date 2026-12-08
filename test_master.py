@@ -18,6 +18,7 @@ TABEL_UJI = (
     "users",
     "customers",
     "quotations",
+    "master_item",
     "master_proses",
     "master_material",
     "master_consumable",
@@ -67,6 +68,11 @@ CREATE TABLE quotations (
   ll1 REAL NOT NULL DEFAULT 0.05,
   ll2 REAL NOT NULL DEFAULT 0.01,
   rm REAL NOT NULL DEFAULT 0.1
+);
+CREATE TABLE master_item (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nama TEXT UNIQUE NOT NULL,
+  aktif INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE master_proses (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -255,7 +261,7 @@ class MasterDataTest(MasterTest):
         )
         self.assertIn(b"LOCKING BOLT", response.data)
         item = [i for i in M().get_master("item") if i.nama == "LOCKING BOLT"][0]
-        self.assertEqual(item.kategori, "item")
+        self.assertTrue(item.aktif)
         self.assertFalse(hasattr(item, "harga"))
 
         # item aktif muncul sebagai saran di form penawaran
@@ -375,6 +381,7 @@ class QuotationDraftTest(MasterTest):
         self.assertEqual(json.loads(quotation.proses)[1], {"nama": "Milling", "menit": 15})
         self.assertEqual(json.loads(quotation.consumables), [{"nama": "Wire D 0.25", "qty": 2}])
         self.assertEqual(quotation.created_by, "testadmin")
+        self.assertEqual([i.nama for i in M().get_master("item")], ["LOCKING BOLT"])
 
         response = self.client.get("/")
         self.assertIn(b"DRF-0001", response.data)
@@ -485,10 +492,15 @@ class QuotationDraftTest(MasterTest):
         )
         self.assertIn(b"Order ulang", self.client.get("/detailpenawaran/%d" % lama.id).data)
 
-        # item harus ada di master item dulu
+        # item otomatis masuk master_item dari penawaran
+        item = M().get_master("item")[0]
+        self.assertEqual(item.nama, "LOCKING BOLT")
+
+        # item nonaktif tidak bisa repeat order
+        self.client.post("/aktifmasteritem/%d" % item.id, follow_redirects=True)
         self.client.post("/repeatorder/%d" % lama.id, follow_redirects=True)
         self.assertEqual(len(M().get_quotations()), 1)
-        self.client.post("/tambahmasteritem", data={"nama": "LOCKING BOLT"})
+        self.client.post("/aktifmasteritem/%d" % item.id, follow_redirects=True)
 
         response = self.client.post("/repeatorder/%d" % lama.id, follow_redirects=True)
         self.assertIn(b"Repeat order", response.data)
