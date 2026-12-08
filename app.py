@@ -629,7 +629,7 @@ def form_repeat(quotation_id):
         flash("Hanya penawaran yang sudah disetujui yang bisa dibuatkan repeat order.", "error")
         return redirect("/detailpenawaran/%d" % quotation.id)
     if not m.item_master_aktif(quotation.item or ""):
-        flash("Item belum ada di Master Item. Tambahkan dulu sebelum repeat order.", "error")
+        flash("Item belum ada di Master Item. Minta admin menambahkannya dulu.", "error")
         return redirect("/detailpenawaran/%d" % quotation.id)
 
     id, nomor, pesan = _salin_penawaran(quotation)
