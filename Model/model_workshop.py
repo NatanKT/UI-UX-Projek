@@ -16,8 +16,12 @@ TABEL = {
     "consumable": "master_consumable",
     "jenis": "master_pilihan",
     "bentuk": "master_pilihan",
+    "item": "master_pilihan",
     "biaya": "master_biaya",
 }
+
+# master yang disimpan sebagai kategori di master_pilihan
+PILIHAN = ("jenis", "bentuk", "item")
 
 
 # ubah kolom tanggal jadi datetime (mysql ngasih datetime, sqlite ngasih teks)
@@ -266,11 +270,18 @@ class M_Workshop:
         sql = "SELECT DISTINCT item FROM quotations WHERE item<>'' ORDER BY item"
         return [baris["item"] for baris in database().baca_mysqlERP(sql) or []]
 
+    def item_master_aktif(self, nama):
+        sql = (
+            "SELECT id FROM master_pilihan "
+            "WHERE kategori='item' AND aktif=1 AND nama='%s' LIMIT 1" % bersih(nama)
+        )
+        return len(database().baca_mysqlERP(sql) or []) > 0
+
     # ---------------- master ----------------
 
     def get_master(self, kunci, aktif_saja=False):
         sql = "SELECT * FROM %s" % TABEL[kunci]
-        if kunci in ("jenis", "bentuk"):
+        if kunci in PILIHAN:
             sql += " WHERE kategori='%s'" % bersih(kunci)
             if aktif_saja:
                 sql += " AND aktif=1"
@@ -290,12 +301,12 @@ class M_Workshop:
             bersih(nama),
             int(id),
         )
-        if kunci in ("jenis", "bentuk"):
+        if kunci in PILIHAN:
             sql += " AND kategori='%s'" % bersih(kunci)
         return len(database().baca_mysqlERP(sql) or []) > 0
 
     def add_master(self, kunci, data):
-        if kunci in ("jenis", "bentuk"):
+        if kunci in PILIHAN:
             data["kategori"] = kunci
         data["aktif"] = 1
         kolom, nilai = self.susun_insert(data)

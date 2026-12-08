@@ -247,6 +247,27 @@ class MasterDataTest(MasterTest):
         self.assertEqual(len([c for c in M().get_master("consumable") if c.nama == "Coolant X"]), 1)
 
 
+    def test_master_item_tanpa_harga(self):
+        response = self.client.post(
+            "/tambahmasteritem",
+            data={"nama": "LOCKING BOLT"},
+            follow_redirects=True,
+        )
+        self.assertIn(b"LOCKING BOLT", response.data)
+        item = [i for i in M().get_master("item") if i.nama == "LOCKING BOLT"][0]
+        self.assertEqual(item.kategori, "item")
+        self.assertFalse(hasattr(item, "harga"))
+
+        # item aktif muncul sebagai saran di form penawaran
+        self.assertIn(b"LOCKING BOLT", self.client.get("/formpenawaran").data)
+
+        response = self.client.post(
+            "/tambahmasteritem",
+            data={"nama": "locking bolt"},
+            follow_redirects=True,
+        )
+        self.assertIn(b"Nama sudah ada.", response.data)
+
     def test_material_bentuk_bebas_teks(self):
         response = self.client.post(
             "/tambahmastermaterial",
@@ -413,6 +434,78 @@ class QuotationDraftTest(MasterTest):
         )
         self.assertEqual(M().get_quotation(quotation.id).status, "approved")
         self.assertIn(b"Harga jual", self.client.get("/detailpenawaran/%d" % quotation.id).data)
+
+    def test_duplikat_penawaran_ditolak_jadi_draft_revisi(self):
+        self.client.post("/formpenawaran", data=self.draft_data(), follow_redirects=True)
+        lama = M().get_quotations("draft")[0]
+        self.client.post("/ajukanpenawaran/%d" % lama.id)
+
+        # belum ditolak: tidak boleh diduplikat
+        self.client.post("/duplikatpenawaran/%d" % lama.id, follow_redirects=True)
+        self.assertEqual(len(M().get_quotations()), 1)
+        self.assertEqual(M().get_quotation(lama.id).status, "submitted")
+
+        self.client.post(
+            "/putuspenawaran/%d" % lama.id,
+            data={"status": "rejected"},
+            follow_redirects=True,
+        )
+        response = self.client.post("/duplikatpenawaran/%d" % lama.id, follow_redirects=True)
+        self.assertIn(b"Revisi", response.data)
+
+        semua = {q.id: q for q in M().get_quotations()}
+        self.assertEqual(len(semua), 2)
+        lama = semua[lama.id]
+        baru = [q for q in semua.values() if q.id != lama.id][0]
+
+        # yang lama tetap ada dan tetap ditolak
+        self.assertEqual(lama.status, "rejected")
+        self.assertEqual(lama.item, "LOCKING BOLT")
+
+        # salinan jadi draft baru yang bisa diedit
+        self.assertEqual(baru.nomor, "DRF-0002")
+        self.assertEqual(baru.status, "draft")
+        self.assertEqual(baru.qty, 5)
+        self.assertEqual(json.loads(baru.proses)[1], {"nama": "Milling", "menit": 15})
+        self.assertEqual(baru.created_by, "testadmin")
+
+    def test_repeat_order_dari_penawaran_disetujui(self):
+        self.client.post("/formpenawaran", data=self.draft_data(), follow_redirects=True)
+        lama = M().get_quotations("draft")[0]
+        self.client.post("/ajukanpenawaran/%d" % lama.id)
+
+        # belum disetujui: repeat order ditolak
+        self.client.post("/repeatorder/%d" % lama.id, follow_redirects=True)
+        self.assertEqual(len(M().get_quotations()), 1)
+
+        self.client.post(
+            "/putuspenawaran/%d" % lama.id,
+            data={"status": "approved"},
+            follow_redirects=True,
+        )
+        self.assertIn(b"Order ulang", self.client.get("/detailpenawaran/%d" % lama.id).data)
+
+        # item harus ada di master item dulu
+        self.client.post("/repeatorder/%d" % lama.id, follow_redirects=True)
+        self.assertEqual(len(M().get_quotations()), 1)
+        self.client.post("/tambahmasteritem", data={"nama": "LOCKING BOLT"})
+
+        response = self.client.post("/repeatorder/%d" % lama.id, follow_redirects=True)
+        self.assertIn(b"Repeat order", response.data)
+
+        semua = {q.id: q for q in M().get_quotations()}
+        self.assertEqual(len(semua), 2)
+        lama = semua[lama.id]
+        baru = [q for q in semua.values() if q.id != lama.id][0]
+
+        # penawaran lama tetap approved, salinan jadi draft baru
+        self.assertEqual(lama.status, "approved")
+        self.assertEqual(baru.nomor, "DRF-0002")
+        self.assertEqual(baru.status, "draft")
+        self.assertEqual(baru.customer_id, lama.customer_id)
+        self.assertEqual(baru.qty, 5)
+        self.assertEqual(json.loads(baru.proses)[1], {"nama": "Milling", "menit": 15})
+        self.assertEqual(baru.created_by, "testadmin")
 
     def test_export_csv_daftar_dan_detail(self):
         self.add_customer("C-001", "PT Maju Jaya")

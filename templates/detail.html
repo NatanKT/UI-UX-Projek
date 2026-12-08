@@ -19,6 +19,16 @@
       {% if quotation.status == 'approved' %}
         <button class="btn btn-ghost" type="button" onclick="window.print()">Cetak</button>
       {% endif %}
+      {% if quotation.status == 'approved' and g.user.role in ('admin', 'sales') %}
+        <form method="post" action="{{ url_for('form_repeat', quotation_id=quotation.id) }}">
+          <button class="btn" type="submit">Order ulang</button>
+        </form>
+      {% endif %}
+      {% if quotation.status == 'rejected' and g.user.role in ('admin', 'sales') %}
+        <form method="post" action="{{ url_for('form_duplikat', quotation_id=quotation.id) }}">
+          <button class="btn" type="submit">Buat revisi</button>
+        </form>
+      {% endif %}
       {% if quotation.status == 'draft' and g.user.role in ('admin', 'sales') %}
         <a class="btn btn-ghost" href="{{ url_for('form_edit', quotation_id=quotation.id) }}">Edit</a>
         <form method="post" action="{{ url_for('form_ajukan', quotation_id=quotation.id) }}">
@@ -154,13 +164,8 @@
       </section>
 
       <section class="card">
-        <h2>Riwayat</h2>
-        <ul class="timeline">
-          <li><strong>Dibuat</strong><br><span class="muted">{{ quotation.created_at.strftime('%d-%m-%Y %H:%M') }} · {{ quotation.created_by or '—' }}</span></li>
-          {% if quotation.updated_at != quotation.created_at %}
-            <li><strong>Diubah</strong><br><span class="muted">{{ quotation.updated_at.strftime('%d-%m-%Y %H:%M') }} · {{ quotation.updated_by or '—' }}</span></li>
-          {% endif %}
-        </ul>
+        <h2>Terakhir diubah</h2>
+        <p class="muted">{{ quotation.updated_at.strftime('%d-%m-%Y %H:%M') }} · {{ quotation.updated_by or '—' }}</p>
       </section>
     </aside>
   </div>

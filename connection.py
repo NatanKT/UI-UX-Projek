@@ -39,6 +39,7 @@ class database:
                 database=DB_NAME,
                 charset="utf8mb4",
                 cursorclass=pymysql.cursors.DictCursor,
+                autocommit=True,
             )
         _basis.ping(reconnect=True)
         return _basis

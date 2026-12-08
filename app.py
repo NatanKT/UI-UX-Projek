@@ -470,7 +470,7 @@ def _form_customers():
 
 # nama item yang pernah diinput (saran di form)
 def _form_items():
-    return M_Workshop().get_item_unik()
+    return [item.nama for item in M_Workshop().get_master("item", True)]
 
 
 # angka estimasi dari isian form, tanpa menyimpan
@@ -580,6 +580,66 @@ def form_delete(quotation_id):
     return redirect("/")
 
 
+# salin penawaran lama jadi draft baru, kembalikan (id, nomor, pesan)
+def _salin_penawaran(quotation):
+    m = M_Workshop()
+    id, nomor = m.get_nomor_baru()
+    data = _quotation_db(_quotation_values(quotation))
+    data.update(
+        {
+            "id": id,
+            "nomor": nomor,
+            "status": "draft",
+            "sales": g.user.name,
+            "created_by": g.user.username,
+            "updated_by": g.user.username,
+            "created_at": tglwaktu(),
+            "updated_at": tglwaktu(),
+        }
+    )
+    return id, nomor, m.add_quotation(data)
+
+
+@application.route("/duplikatpenawaran/<int:quotation_id>", methods=["POST"])
+@wajib_role("admin", "sales")
+def form_duplikat(quotation_id):
+    quotation = M_Workshop().get_quotation(quotation_id)
+    if quotation is None:
+        abort(404)
+    if quotation.status != "rejected":
+        flash("Hanya penawaran yang ditolak yang bisa dibuatkan revisi.", "error")
+        return redirect("/detailpenawaran/%d" % quotation.id)
+
+    id, nomor, pesan = _salin_penawaran(quotation)
+    if pesan != "":
+        flash(pesan, "error")
+        return redirect("/detailpenawaran/%d" % quotation.id)
+    flash("Revisi dibuat sebagai draft %s. Penawaran lama tetap tersimpan." % nomor, "success")
+    return redirect("/ubahpenawaran/%d" % id)
+
+
+@application.route("/repeatorder/<int:quotation_id>", methods=["POST"])
+@wajib_role("admin", "sales")
+def form_repeat(quotation_id):
+    m = M_Workshop()
+    quotation = m.get_quotation(quotation_id)
+    if quotation is None:
+        abort(404)
+    if quotation.status != "approved":
+        flash("Hanya penawaran yang sudah disetujui yang bisa dibuatkan repeat order.", "error")
+        return redirect("/detailpenawaran/%d" % quotation.id)
+    if not m.item_master_aktif(quotation.item or ""):
+        flash("Item belum ada di Master Item. Tambahkan dulu sebelum repeat order.", "error")
+        return redirect("/detailpenawaran/%d" % quotation.id)
+
+    id, nomor, pesan = _salin_penawaran(quotation)
+    if pesan != "":
+        flash(pesan, "error")
+        return redirect("/detailpenawaran/%d" % quotation.id)
+    flash("Repeat order dibuat sebagai draft %s. Penawaran lama tetap tersimpan." % nomor, "success")
+    return redirect("/ubahpenawaran/%d" % id)
+
+
 @application.route("/ajukanpenawaran/<int:quotation_id>", methods=["POST"])
 @wajib_role("admin", "sales")
 def form_ajukan(quotation_id):
@@ -611,6 +671,10 @@ def detail_putus(quotation_id):
 # ---------------------------- master workshop ----------------------------
 
 MASTER = {
+    "item": {
+        "judul": "Item",
+        "kolom": [{"nama": "nama", "label": "Nama item", "tipe": "text"}],
+    },
     "proses": {
         "judul": "Proses",
         "kolom": [

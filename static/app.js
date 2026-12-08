@@ -37,6 +37,49 @@ document.querySelectorAll("[data-add-row]").forEach(function (button) {
   });
 });
 
+// filter tabel penawaran: cari teks + status, tanpa reload
+(function () {
+  var form = document.getElementById("filter-penawaran");
+  if (!form) return;
+  var cari = document.getElementById("cari-penawaran");
+  var status = document.getElementById("status-penawaran");
+
+  var tabel = [];
+  document.querySelectorAll(".table-card tbody").forEach(function (tbody) {
+    var kolom = tbody.closest("table").querySelectorAll("thead th").length;
+    var kosong = document.createElement("tr");
+    kosong.hidden = true;
+    kosong.innerHTML = '<td class="empty" colspan="' + kolom + '">Tidak ada hasil.</td>';
+    tbody.appendChild(kosong);
+    tabel.push({ tbody: tbody, kosong: kosong });
+  });
+
+  var terapkan = function () {
+    var kata = cari.value.trim().toLowerCase();
+    var pilih = status.value;
+    tabel.forEach(function (t) {
+      var tampil = 0;
+      Array.prototype.forEach.call(t.tbody.rows, function (row) {
+        if (row === t.kosong) return;
+        var badge = row.querySelector(".badge");
+        var cocok =
+          (!kata || row.textContent.toLowerCase().indexOf(kata) !== -1) &&
+          (!pilih || (badge && badge.classList.contains(pilih)));
+        row.hidden = !cocok;
+        if (cocok) tampil++;
+      });
+      t.kosong.hidden = tampil > 0;
+    });
+  };
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    terapkan();
+  });
+  cari.addEventListener("input", terapkan);
+  status.addEventListener("change", terapkan);
+})();
+
 // bentuk Rod: diameter aktif, tebal/lebar dikunci. Block/Plate: sebaliknya.
 // checkbox "nonaktif": kunci bentuk, diameter, panjang sekaligus.
 (function () {
